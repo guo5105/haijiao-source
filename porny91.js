@@ -44,7 +44,7 @@
   Park.register({
     key: 'porny91',
     name: '91porny',
-    version: '0.1.2',
+    version: '0.1.3',
     minAppVersion: '0.13.6',
     type: 'video',
     category: 'adult',
@@ -89,10 +89,17 @@
           const style = card.querySelector('div.img[style]')?.getAttribute('style') || '';
           cover = /background-image:\s*url\(['"]?([^'")]+)['"]?\)/.exec(style)?.[1] || '';
         }
+        // 时长在卡片角标 small.layer，格式 HH:MM:SS（列表/搜索/相关
+        // 作品卡片实测均有）；去掉 00 小时头显示为 MM:SS，超 1 小时
+        // 保留 H:MM:SS。取不到就留空，不估算。
+        const rawDuration = text(card.querySelector('small.layer')).trim();
+        const duration = /^00:(\d{2}:\d{2})$/.exec(rawDuration)?.[1]
+          || (/^\d{1,2}:\d{2}:\d{2}$/.test(rawDuration) ? rawDuration : '');
         items.push({
           id, title,
           cover: absUrl(cover),
           coverAspect: 16 / 9,
+          ...(duration ? { duration } : {}),
           ...(author ? { authors: [author] } : {}),
         });
       }
