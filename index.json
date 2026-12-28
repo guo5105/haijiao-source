@@ -1,27 +1,18 @@
 {
-  "name": "海角网插件源",
-  "version": "1.0.0",
-  "updatedAt": "2026-12-29",
-  "plugins": [
+  "name": "海角网第三方站点",
+  "apiVersion": 2,
+  "sources": [
     {
-      "id": "city-insights",
-      "name": "城市见闻",
-      "version": "1.0.0",
-      "type": "资讯",
-      "author": "community",
-      "url": "https://example.com/city-insights",
-      "description": "城市生活、见闻与图文聚合源示例。",
-      "enabled": true
-    },
-    {
-      "id": "photo-gallery",
-      "name": "摄影图集",
-      "version": "1.0.0",
-      "type": "图集",
-      "author": "community",
-      "url": "https://example.com/photo-gallery",
-      "description": "精选摄影与创意视觉图集源示例。",
-      "enabled": true
+      "key": "haijiao",
+      "name": "海角网",
+      "version": "0.1.0",
+      "minAppVersion": "0.13.6",
+      "type": "article",
+      "category": "feed",
+      "description": "海角网图文帖子，支持列表、搜索与视频",
+      "file": "haijiao.js",
+      "apiVersion": 2,
+      "sha256": "74c2a7975315c637ce593771ba00772ac35587f27b01a87cc7f0d31df22d9d2c"
     }
   ]
 }
