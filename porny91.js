@@ -1,0 +1,158 @@
+/* 91porny HentaiPark 第三方站点插件（最小可用版）
+ * 站点结构实测（2026-12-29）：列表 /video/category/<分类>[/<页>]，
+ * 卡片 .colVideoList，详情 /video/view/<20位十六进制id>，
+ * 详情页 video#video-play 的 data-src 为 HLS 地址、data-poster 为封面，
+ * 搜索 /search?keywords=<关键词>。
+ */
+(function () {
+  'use strict';
+  const HOME = 'https://91porny.com';
+  const text = node => Park.html.text(node);
+  const FEEDS = {
+    top: '/video/category/top-list',
+    latest: '/video/category/latest',
+    hot: '/video/category/hot-list',
+  };
+
+  function pageValue(value) {
+    const page = Number(value ?? 1);
+    if (!Number.isSafeInteger(page) || page < 1 || page > 100000) throw Park.error('CONFIG', '访问受限');
+    return page;
+  }
+  function idValue(value) {
+    const id = String(value || '');
+    if (!/^[0-9a-f]{20}$/.test(id)) throw Park.error('NOT_FOUND', '内容不存在');
+    return id;
+  }
+  function absUrl(value) {
+    try {
+      if (!value) return '';
+      const url = new URL(String(value).trim(), HOME);
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
+      url.protocol = 'https:';
+      return Park.url.parse(url.href, HOME, [url.hostname])?.href || '';
+    } catch (_) { return ''; }
+  }
+  function itemId(href) {
+    try {
+      const url = new URL(href, HOME);
+      if (url.hostname !== '91porny.com' && url.hostname !== 'www.91porny.com') return '';
+      return /^\/video\/view\/([0-9a-f]{20})\/?$/.exec(url.pathname)?.[1] || '';
+    } catch (_) { return ''; }
+  }
+
+  Park.register({
+    key: 'porny91',
+    name: '91porny',
+    version: '0.1.0',
+    minAppVersion: '0.13.6',
+    type: 'video',
+    category: 'adult',
+    color: '#D81B60',
+    language: 'zh',
+    description: '91porny 视频，支持热门、最新、搜索与播放',
+    homepage: HOME,
+    domains: ['91porny.com'],
+    network: { mode: 'native', vpnHint: true },
+    imageHeaders: { Referer: HOME + '/' },
+    media: { mode: 'native', scope: 'session', origin: HOME },
+    linkPatterns: ['(?:www\\.)?91porny\\.com/video/view/([0-9a-f]{20})(?:/|$|[?#])'],
+    idPattern: '^([0-9a-f]{20})$',
+    defaultFeed: 'top',
+    feeds: [
+      { key: 'top', label: '本月最热' },
+      { key: 'latest', label: '最新' },
+      { key: 'hot', label: '热门' },
+    ],
+    searchHint: '搜索视频',
+
+    async document(path) {
+      const url = new URL(path, HOME).href;
+      const res = await this.http.get(url, { timeout: 20000 });
+      this.http.ensureOk(res);
+      return Park.html.parse(res.body);
+    },
+
+    cards(doc) {
+      const items = [], seen = new Set();
+      for (const card of doc.querySelectorAll('.colVideoList')) {
+        const link = card.querySelector('a.title[href*="/video/view/"], a[href*="/video/view/"]');
+        const id = itemId(link?.getAttribute('href'));
+        const title = text(card.querySelector('a.title')) || (link?.getAttribute('title') || '').trim();
+        if (!id || !title || seen.has(id)) continue;
+        seen.add(id);
+        const author = text(card.querySelector('a[href^="/author/"]'));
+        items.push({
+          id, title,
+          cover: absUrl(card.querySelector('img.img, img')?.getAttribute('src')),
+          coverAspect: 16 / 9,
+          ...(author ? { authors: [author] } : {}),
+        });
+      }
+      return items;
+    },
+
+    list(doc, page) {
+      const items = this.cards(doc);
+      if (!items.length && !doc.querySelector('.pagination')) {
+        throw Park.error('PARSE', '加载失败');
+      }
+      const next = [...doc.querySelectorAll('.pagination a.page-link[href]')]
+        .some(a => {
+          const href = a.getAttribute('href') || '';
+          return href.endsWith('/' + (page + 1)) || href.includes('page=' + (page + 1));
+        });
+      return { items, page, hasNext: next };
+    },
+
+    async feed(key, { page = 1 } = {}) {
+      page = pageValue(page);
+      const base = FEEDS[key];
+      if (!base) throw Park.error('CONFIG', '访问受限');
+      const path = page === 1 ? base : base + '/' + page;
+      return this.list(await this.document(path), page);
+    },
+
+    async search({ keyword, page = 1 } = {}) {
+      page = pageValue(page);
+      const value = String(keyword || '').trim();
+      if (!value || value.length > 200) throw Park.error('CONFIG', '访问受限');
+      const path = '/search?keywords=' + encodeURIComponent(value)
+        + (page === 1 ? '' : '&page=' + page);
+      return this.list(await this.document(path), page);
+    },
+
+    async detail(value) {
+      const id = idValue(value);
+      const path = '/video/view/' + id;
+      const doc = await this.document(path);
+      const meta = key => doc.querySelector('meta[property="og:' + key + '"]')?.getAttribute('content')?.trim();
+      const title = text(doc.querySelector('h4.container-title')) || meta('title') || '';
+      const player = doc.querySelector('video#video-play, video[data-src]');
+      const cover = absUrl(player?.getAttribute('data-poster') || meta('image'));
+      if (!title) throw Park.error('PARSE', '加载失败');
+      const author = text(doc.querySelector('.videoInfos a[href^="/author/"], a[href^="/author/"]'));
+      return {
+        id, title, url: HOME + path, cover, coverAspect: 16 / 9,
+        ...(author ? { authors: [author] } : {}),
+        tags: [],
+        related: this.cards(doc).filter(i => i.id !== id),
+      };
+    },
+
+    async videos(value) {
+      const id = idValue(value);
+      const path = '/video/view/' + id;
+      const doc = await this.document(path);
+      const player = doc.querySelector('video#video-play, video[data-src]');
+      const url = absUrl(player?.getAttribute('data-src') || player?.getAttribute('src'));
+      const pathname = url ? new URL(url).pathname : '';
+      const format = /\.m3u8$/i.test(pathname) ? 'hls' : /\.mp4$/i.test(pathname) ? 'mp4' : '';
+      if (!format || !url) throw Park.error('UNSUPPORTED', '该媒体暂不支持，请在原站打开');
+      return [{
+        quality: 0, label: '原画', url, format,
+        preferred: true, headers: { Referer: HOME + path },
+      }];
+    },
+  });
+})();

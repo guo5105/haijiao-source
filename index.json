@@ -1,5 +1,5 @@
 {
-  "name": "海角网第三方站点",
+  "name": "自用站点源",
   "apiVersion": 2,
   "sources": [
     {
@@ -13,6 +13,18 @@
       "file": "haijiao.js",
       "apiVersion": 2,
       "sha256": "74c2a7975315c637ce593771ba00772ac35587f27b01a87cc7f0d31df22d9d2c"
+    },
+    {
+      "key": "porny91",
+      "name": "91porny",
+      "version": "0.1.0",
+      "minAppVersion": "0.13.6",
+      "type": "video",
+      "category": "adult",
+      "description": "91porny 视频，支持热门、最新、搜索与播放",
+      "file": "porny91.js",
+      "apiVersion": 2,
+      "sha256": "801128c0273a71574d8e24296a224da121f940d5ff7eadb309ab6939263d9462"
     }
   ]
 }
