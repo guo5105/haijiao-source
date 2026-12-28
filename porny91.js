@@ -44,7 +44,7 @@
   Park.register({
     key: 'porny91',
     name: '91porny',
-    version: '0.1.0',
+    version: '0.1.1',
     minAppVersion: '0.13.6',
     type: 'video',
     category: 'adult',
@@ -82,9 +82,16 @@
         if (!id || !title || seen.has(id)) continue;
         seen.add(id);
         const author = text(card.querySelector('a[href^="/author/"]'));
+        // 列表页封面是 img.img 的 src；详情页相关作品没有 img，
+        // 封面在 div.img 的 style background-image 里（2026-12-29 实测）。
+        let cover = card.querySelector('img.img, img')?.getAttribute('src') || '';
+        if (!cover) {
+          const style = card.querySelector('div.img[style]')?.getAttribute('style') || '';
+          cover = /background-image:\s*url\(['"]?([^'")]+)['"]?\)/.exec(style)?.[1] || '';
+        }
         items.push({
           id, title,
-          cover: absUrl(card.querySelector('img.img, img')?.getAttribute('src')),
+          cover: absUrl(cover),
           coverAspect: 16 / 9,
           ...(author ? { authors: [author] } : {}),
         });
