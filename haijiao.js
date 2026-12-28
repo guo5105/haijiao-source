@@ -95,6 +95,41 @@
     }
     return '';
   }
+  // 硬过滤：命中这些词的帖子不进连载聚合、也不进相关补齐列表
+  const BLOCK_WORDS = ['乱伦', '母子', '父女', '姐弟', '兄妹', '亲姐', '亲妹',
+    '亲妈', '亲儿子', '亲女儿', '丈母娘', '儿媳', '公公', '婆婆'];
+  const blocked = title => BLOCK_WORDS.some(w => String(title || '').includes(w));
+  const squash = s => String(s || '').replace(/[\s　]+/g, '');
+
+  // 从标题提取系列名与集数。实测格式：
+  // 「系列名 112 副标题」「系列名 10-11 副标题」「系列名 第3集 …」
+  // 「系列名 百分之十一 …」；无集数时取空格前第一段作系列名。
+  const CN_NUM = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+  function cnNumber(s) {
+    if (!s) return null;
+    if (s === '十') return 10;
+    const m = /^(?:([一二两三四五六七八九])?十)?([一二两三四五六七八九])?$/.exec(s);
+    if (!m || (!m[1] && !m[2] && !s.includes('十'))) return null;
+    return (m[1] ? CN_NUM[m[1]] * 10 : s.includes('十') ? 10 : 0) + (m[2] ? CN_NUM[m[2]] : 0);
+  }
+  function seriesOf(title) {
+    const t = String(title || '').replace(/\s+/g, ' ').trim();
+    let m = /^(.{2,}?)\s+(\d{1,4})(?:\s*[-~—]\s*\d{1,4})?(?=\s|$)/.exec(t);
+    if (m) return { series: m[1].trim(), episode: Number(m[2]) };
+    m = /^(.{2,}?)\s*第\s*(\d{1,4})\s*[集期话章回]/.exec(t);
+    if (m) return { series: m[1].trim(), episode: Number(m[2]) };
+    m = /^(.{2,}?)\s+百分之([零一二两三四五六七八九十]+)(?=\s|$)/.exec(t);
+    if (m) return { series: m[1].trim(), episode: cnNumber(m[2]) };
+    m = /^(\S{4,})\s+\S/.exec(t);
+    if (m && !/^\d+$/.test(m[1])) return { series: m[1].trim(), episode: null };
+    return null;
+  }
+  function episodeOf(title, series) {
+    const info = seriesOf(title);
+    if (info && squash(info.series) === squash(series)) return info.episode;
+    return null;
+  }
+
   function itemId(href) {
     try {
       const url = new URL(href, HOME);
@@ -106,7 +141,7 @@
   Park.register({
     key: 'haijiao',
     name: '海角网',
-    version: '0.1.1',
+    version: '0.1.2',
     minAppVersion: '0.13.6',
     type: 'article',
     category: 'feed',
@@ -259,16 +294,39 @@
       const uploaded = /(\d{4}-\d{2}-\d{2})/.exec(dateText)?.[1] || '';
       const cover = blocks.find(b => b.type === 'image')?.url
         || blocks.find(b => b.type === 'video')?.preview || '';
-      // 相关作品：原站推荐打头，不足用首页最新补齐到 20 条
-      let related = this.recommendItems(doc, id);
+      // 相关作品：同连载上下集优先，不足用原站推荐+首页最新补齐到 20 条。
+      // 命中硬过滤词的帖子一律不进相关；当前帖子命中时不做连载搜索。
+      const related = [], seen = new Set([id]);
+      const push = item => {
+        if (related.length >= 20 || seen.has(item.id) || blocked(item.title)) return;
+        seen.add(item.id); related.push(item);
+      };
+      if (!blocked(title)) {
+        const info = seriesOf(title);
+        if (info && info.series.length >= 2 && !blocked(info.series)) {
+          try {
+            const path = '/search_contents/' + encodeURIComponent(info.series) + '/';
+            const found = this.cards(await this.document(path), 1).items
+              .filter(i => i.id !== id && !blocked(i.title)
+                && squash(i.title).startsWith(squash(info.series)));
+            found.sort((a, b) => {
+              const ea = episodeOf(a.title, info.series);
+              const eb = episodeOf(b.title, info.series);
+              if (ea != null && eb != null) return ea - eb;
+              if (ea != null) return -1;
+              if (eb != null) return 1;
+              return Number(b.id) - Number(a.id);
+            });
+            // 同系列至少 2 集才算连载，否则不占用相关位
+            if (found.length >= 2) found.forEach(push);
+          } catch (_) { /* 连载搜索失败走推荐补齐 */ }
+        }
+      }
+      this.recommendItems(doc, id).forEach(push);
       if (related.length < 20) {
         try {
-          const seen = new Set([id, ...related.map(i => i.id)]);
-          for (const item of this.cards(await this.document('/'), 1).items) {
-            if (related.length >= 20) break;
-            if (!seen.has(item.id)) { seen.add(item.id); related.push(item); }
-          }
-        } catch (_) { /* 补齐失败保留原站推荐 */ }
+          for (const item of this.cards(await this.document('/'), 1).items) push(item);
+        } catch (_) { /* 补齐失败保留已有相关 */ }
       }
       return {
         id, title, url: HOME + path, blocks, mediaKind: 'article',

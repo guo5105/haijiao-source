@@ -5,14 +5,14 @@
     {
       "key": "haijiao",
       "name": "海角网",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "minAppVersion": "0.13.6",
       "type": "article",
       "category": "feed",
       "description": "海角网图文帖子，支持列表、搜索与视频",
       "file": "haijiao.js",
       "apiVersion": 2,
-      "sha256": "6759a2e8f48202129953c15ad55e066630b1456a58f0086f1cbc957a6fb628ed"
+      "sha256": "bff600c447938d1478754b5b0ac39fbaf1127bf7b311d1cd06604a8a2d853f13"
     },
     {
       "key": "porny91",
