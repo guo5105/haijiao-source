@@ -1,0 +1,27 @@
+{
+  "name": "海角网插件源",
+  "version": "1.0.0",
+  "updatedAt": "2026-12-29",
+  "plugins": [
+    {
+      "id": "city-insights",
+      "name": "城市见闻",
+      "version": "1.0.0",
+      "type": "资讯",
+      "author": "community",
+      "url": "https://example.com/city-insights",
+      "description": "城市生活、见闻与图文聚合源示例。",
+      "enabled": true
+    },
+    {
+      "id": "photo-gallery",
+      "name": "摄影图集",
+      "version": "1.0.0",
+      "type": "图集",
+      "author": "community",
+      "url": "https://example.com/photo-gallery",
+      "description": "精选摄影与创意视觉图集源示例。",
+      "enabled": true
+    }
+  ]
+}
