@@ -106,7 +106,7 @@
   Park.register({
     key: 'haijiao',
     name: '海角网',
-    version: '0.1.0',
+    version: '0.1.1',
     minAppVersion: '0.13.6',
     type: 'article',
     category: 'feed',
@@ -225,6 +225,28 @@
       return { blocks, videos };
     },
 
+    // 详情页原站「推荐」区块：.recommend-container .list，只有 4 条，
+    // 卡片含封面、标题、日期、评论数，无时长、无付费标记。
+    recommendItems(doc, selfId) {
+      const items = [], seen = new Set([selfId]);
+      for (const card of doc.querySelectorAll('.recommend-container .list')) {
+        const link = card.querySelector('a[href*="/archives/"]');
+        const id = itemId(link?.getAttribute('href'));
+        const title = text(card.querySelector('h3'))
+          || (card.querySelector('img')?.getAttribute('alt') || '').trim();
+        if (!id || !title || seen.has(id)) continue;
+        seen.add(id);
+        const date = text(card.querySelector('.time'));
+        items.push({
+          id, title,
+          cover: image(card.querySelector('.img img, img')),
+          mediaKind: 'article',
+          ...(/^\d{4}-\d{2}-\d{2}$/.test(date) ? { uploaded: date } : {}),
+        });
+      }
+      return items;
+    },
+
     async detail(value) {
       const id = idValue(value);
       const path = '/archives/' + id + '/';
@@ -237,9 +259,20 @@
       const uploaded = /(\d{4}-\d{2}-\d{2})/.exec(dateText)?.[1] || '';
       const cover = blocks.find(b => b.type === 'image')?.url
         || blocks.find(b => b.type === 'video')?.preview || '';
+      // 相关作品：原站推荐打头，不足用首页最新补齐到 20 条
+      let related = this.recommendItems(doc, id);
+      if (related.length < 20) {
+        try {
+          const seen = new Set([id, ...related.map(i => i.id)]);
+          for (const item of this.cards(await this.document('/'), 1).items) {
+            if (related.length >= 20) break;
+            if (!seen.has(item.id)) { seen.add(item.id); related.push(item); }
+          }
+        } catch (_) { /* 补齐失败保留原站推荐 */ }
+      }
       return {
         id, title, url: HOME + path, blocks, mediaKind: 'article',
-        cover, uploaded,
+        cover, uploaded, related,
         ...(author ? { authors: [author] } : {}),
       };
     },
