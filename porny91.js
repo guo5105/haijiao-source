@@ -44,7 +44,7 @@
   Park.register({
     key: 'porny91',
     name: '91porny',
-    version: '0.1.4',
+    version: '0.1.5',
     minAppVersion: '0.13.6',
     type: 'video',
     category: 'adult',
@@ -171,23 +171,6 @@
       const pathname = url ? new URL(url).pathname : '';
       const format = /\.m3u8$/i.test(pathname) ? 'hls' : /\.mp4$/i.test(pathname) ? 'mp4' : '';
       if (!format || !url) throw Park.error('UNSUPPORTED', '该媒体暂不支持，请在原站打开');
-      // 新视频转码未完成时源站给的是占位流：m3u8 只有 1 个 6 秒分片，
-      // 分片地址带 __vnotice=1002（2026-12-29 实测，最新列表普遍如此，
-      // 本月最热为正常多分片）。能探到就给中文提示；探不到（跨域被
-      // 框架拦截等）不拦播放，照常返回地址。
-      if (format === 'hls') {
-        try {
-          const probe = await this.http.get(url, {
-            timeout: 10000, headers: { Referer: HOME + path },
-          });
-          if (probe?.ok && typeof probe.body === 'string'
-            && probe.body.includes('__vnotice')) {
-            throw Park.error('UNSUPPORTED', '视频还在转码入库，过几天再来，先看本月最热里的');
-          }
-        } catch (e) {
-          if (e && (e.code === 'UNSUPPORTED' || e.code === 'CANCELLED')) throw e;
-        }
-      }
       return [{
         quality: 0, label: '原画', url, format,
         preferred: true, headers: { Referer: HOME + path },
