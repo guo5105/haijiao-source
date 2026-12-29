@@ -44,7 +44,7 @@
   Park.register({
     key: 'porny91',
     name: '91porny',
-    version: '0.1.3',
+    version: '0.1.4',
     minAppVersion: '0.13.6',
     type: 'video',
     category: 'adult',
@@ -157,6 +157,7 @@
         id, title, url: HOME + path, cover, coverAspect: 16 / 9,
         ...(author ? { authors: [author] } : {}),
         tags: [],
+        chapters: [{ id: '_', title: '正片' }],
         related,
       };
     },
