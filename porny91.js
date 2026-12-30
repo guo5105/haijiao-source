@@ -33,6 +33,18 @@
       return Park.url.parse(url.href, HOME, [url.hostname])?.href || '';
     } catch (_) { return ''; }
   }
+  // 详情页已拿到的流地址缓存 10 分钟：点播放时 videos() 直接用，
+  // 不再重抓一遍详情页（原站详情页经代理常要数秒，叠加相关列表
+  // 串行抓取就是点开后约 8 秒才动）。
+  const streamCache = new Map();
+  function cacheStream(id, url) {
+    if (id && url) streamCache.set(id, { url, at: Date.now() });
+  }
+  function cachedStream(id) {
+    const hit = streamCache.get(id);
+    if (!hit || Date.now() - hit.at > 10 * 60 * 1000) return '';
+    return hit.url;
+  }
   function itemId(href) {
     try {
       const url = new URL(href, HOME);
@@ -44,7 +56,7 @@
   Park.register({
     key: 'porny91',
     name: '91porny',
-    version: '0.1.5',
+    version: '0.1.6',
     minAppVersion: '0.13.6',
     type: 'video',
     category: 'adult',
@@ -139,7 +151,10 @@
     async detail(value) {
       const id = idValue(value);
       const path = '/video/view/' + id;
-      const doc = await this.document(path);
+      const [doc, relatedDoc] = await Promise.all([
+        this.document(path),
+        this.document(FEEDS.top).catch(() => null),
+      ]);
       const meta = key => doc.querySelector('meta[property="og:' + key + '"]')?.getAttribute('content')?.trim();
       const title = text(doc.querySelector('h4.container-title')) || meta('title') || '';
       const player = doc.querySelector('video#video-play, video[data-src]');
@@ -149,10 +164,8 @@
       // 原站「相关作品」推的全是刚上传未转码的视频（2026-12-29 实测
       // 8/8 为转码占位流），点进去全是转码提示；改用本月最热列表，
       // 那些已转码可播。拉不到就给空列表，不回退到占位推荐。
-      let related = [];
-      try {
-        related = this.cards(await this.document(FEEDS.top)).filter(i => i.id !== id);
-      } catch (_) { related = []; }
+      const related = relatedDoc ? this.cards(relatedDoc).filter(i => i.id !== id) : [];
+      cacheStream(id, absUrl(player?.getAttribute('data-src') || player?.getAttribute('src')));
       return {
         id, title, url: HOME + path, cover, coverAspect: 16 / 9,
         ...(author ? { authors: [author] } : {}),
@@ -165,9 +178,13 @@
     async videos(value) {
       const id = idValue(value);
       const path = '/video/view/' + id;
-      const doc = await this.document(path);
-      const player = doc.querySelector('video#video-play, video[data-src]');
-      const url = absUrl(player?.getAttribute('data-src') || player?.getAttribute('src'));
+      let url = cachedStream(id);
+      if (!url) {
+        const doc = await this.document(path);
+        const player = doc.querySelector('video#video-play, video[data-src]');
+        url = absUrl(player?.getAttribute('data-src') || player?.getAttribute('src'));
+        cacheStream(id, url);
+      }
       const pathname = url ? new URL(url).pathname : '';
       const format = /\.m3u8$/i.test(pathname) ? 'hls' : /\.mp4$/i.test(pathname) ? 'mp4' : '';
       if (!format || !url) throw Park.error('UNSUPPORTED', '该媒体暂不支持，请在原站打开');
