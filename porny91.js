@@ -56,7 +56,7 @@
   Park.register({
     key: 'porny91',
     name: '91porny',
-    version: '0.1.6',
+    version: '0.1.7',
     minAppVersion: '0.13.6',
     type: 'video',
     category: 'adult',
@@ -70,11 +70,11 @@
     media: { mode: 'native', scope: 'session', origin: HOME },
     linkPatterns: ['(?:www\\.)?91porny\\.com/video/view/([0-9a-f]{20})(?:/|$|[?#])'],
     idPattern: '^([0-9a-f]{20})$',
-    defaultFeed: 'top',
+    defaultFeed: 'latest',
     feeds: [
-      { key: 'top', label: '本月最热' },
       { key: 'latest', label: '最新' },
       { key: 'hot', label: '热门' },
+      { key: 'top', label: '本月最热' },
     ],
     searchHint: '搜索视频',
 

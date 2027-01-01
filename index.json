@@ -17,14 +17,14 @@
     {
       "key": "porny91",
       "name": "91porny",
-      "version": "0.1.6",
+      "version": "0.1.7",
       "minAppVersion": "0.13.6",
       "type": "video",
       "category": "adult",
       "description": "91porny 视频，支持热门、最新、搜索与播放",
       "file": "porny91.js",
       "apiVersion": 2,
-      "sha256": "a64bc2c1157c6c604df69a198d36ed72dbfa04e0b46cfb0d42c1117144e67a69"
+      "sha256": "5a2bd3a3b234cda3b04a83c691059127b16dd48f076e60b6b2b35a2e692bae5f"
     }
   ]
 }
